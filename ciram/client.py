@@ -41,7 +41,7 @@ async def fetch_cities(client: httpx.AsyncClient) -> list[dict]:
         return _CITY_CACHE["cities"]
     r = await _get(client, f"{_API}/muni")
     data = r.json()
-    cities = [{"id": str(c["cdCidade"]), "name": c["nmCidade"]} for c in data]
+    cities = [{"id": str(c["valor"]), "name": c["texto"]} for c in data]
     cities.sort(key=lambda c: c["name"])
     _CITY_CACHE["cities"] = cities
     return cities
@@ -92,12 +92,12 @@ async def fetch_daily(client: httpx.AsyncClient, city_id: str) -> list[dict]:
         wind_dir = item.get("dirVento", "")
         parts = wind_dir.split("/") if wind_dir else []
         days.append({
-            "date": _parse_date(item.get("dtPrevisao", "")),
-            "condition": item.get("descCondicao", "").strip(),
-            "icon_code": int(item.get("cdIcone", 0) or 0),
+            "date": _parse_date(item.get("data", "")),
+            "condition": item.get("nmCondicao", "").strip(),
+            "icon_code": int(item.get("iconPrev", 0) or 0),
             "temp_min_c": _parse_int(item.get("tempMin")),
             "temp_max_c": _parse_int(item.get("tempMax")),
-            "temp_current_c": _parse_int(item.get("tempAtual")),
+            "temp_current_c": _parse_int(item.get("curTemp")),
             "precipitation_mm": _parse_float(item.get("mmChuva")),
             "wind_direction_from": parts[0] if parts else None,
             "wind_direction_to": parts[1] if len(parts) > 1 else None,
