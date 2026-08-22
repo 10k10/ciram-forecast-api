@@ -242,46 +242,32 @@ def parse(svg_bytes: bytes, run_dt: datetime) -> list[HourlyPoint]:
 
 def _extract_clouds(ax2, x0, xN, n_steps, run_dt, x_to_dt, cloud):
     """
-    Decode PolyCollection_N elements in axes_2 into cloud cover percentages.
+    CIRAM's cloud-cover subplot (axes_2) cannot currently be decoded into real
+    percentages — left as a documented no-op (cloud stays empty, all
+    cloud_*_pct come back None) rather than emitting confidently-wrong values.
 
-    Each cloud level is a filled area chart where the varying top boundary
-    encodes cloud fraction (0–100%) for that altitude band. The path data
-    lives in a <defs> block and is positioned via <use y="705"> (canvas height).
+    What's there: three PolyCollection ribbons (one per altitude band: Altas
+    #bfbfbf, Medias #999999, Baixas #737373), each a closed polygon whose
+    *centerline* sits at a perfectly constant y (one fixed y per band, matching
+    that band's category-tick row) and whose *width* varies over time. So the
+    value is genuinely encoded by ribbon width, not position — the original
+    "top boundary vs. flat 0% baseline" model this function used to implement
+    was wrong on top of that.
+
+    Why width can't be trusted either: the subplot has no numeric y-axis at
+    all (only the "Altas/Medias/Baixas" category labels) — no 0%/100%
+    reference exists anywhere in the SVG to calibrate width against. And each
+    band's ribbon deterministically tapers to a zero-width point at the edge
+    of its own (often <120h) data horizon — a rendering fade, not real "0%
+    cloud" — which any per-run min/max normalization (what this function
+    used to do) mistakes for data, always reading ~100% mid-window and ~0%
+    at the edge regardless of the true sky. That's what caused the "Previsto"
+    forecast line to crash implausibly low relative to real generation on
+    2026-08-04 after a change here started letting that data through — see
+    the epagri-forecast git history for that attempt if revisiting this.
+
+    Revisit only if a real calibration source shows up (e.g. CIRAM exposes a
+    numeric cloud % somewhere else) — don't re-derive 0%/100% from a single
+    run's own rendered extent again.
     """
-    pc_data: list[tuple[float, list[tuple[float, float]]]] = []
-    for child in ax2:
-        if not child.get("id", "").startswith("PolyCollection_"):
-            continue
-        path_el = child.find(f".//{_t('path')}")
-        if path_el is None:
-            continue
-        pts = _pts(path_el.get("d", ""))
-        # Day/night shading (PolyCollection_2) has multiple short paths; cloud
-        # cover PolyCollections have one long path (>200 pts, full time span).
-        if len(pts) < 100:
-            continue
-        y_center = sum(p[1] for p in pts) / len(pts)
-        pc_data.append((y_center, pts))
-
-    # Sort by y-center: most negative first = Altas (top of subplot in SVG after +705 transform)
-    pc_data.sort(key=lambda t: t[0])
-    level_keys = ["high", "mid", "low"]
-
-    for level_key, (_, pts) in zip(level_keys, pc_data[:3]):
-        ys = [p[1] for p in pts]
-        y_zero = max(ys)   # 0% coverage (bottom of band in path coords)
-        y_full = min(ys)   # 100% coverage (top of band)
-        band_h = y_zero - y_full
-        if band_h < 0.5:
-            continue
-
-        # First half of path = top boundary (left→right), skip the first point
-        # (it's a setup point at the band bottom before rising to cloud level).
-        half = len(pts) // 2
-        top_pts = pts[1:half]
-
-        for x, y in top_pts:
-            if x < x0:
-                continue
-            cov = max(0, min(100, round((y_zero - y) / band_h * 100)))
-            cloud[level_key].append((x_to_dt(x), cov))
+    return
