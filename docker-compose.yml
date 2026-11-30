@@ -9,6 +9,15 @@ services:
     env_file:
       - .env
     restart: unless-stopped
+    # Hardening (2026-11-30): stateless API, so no root, read-only image, no capabilities.
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:${PORT:-8000}/health', timeout=5)"]
       interval: 60s
