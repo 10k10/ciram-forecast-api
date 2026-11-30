@@ -4,7 +4,8 @@ services:
     image: epagri-forecast:local
     container_name: epagri-forecast
     ports:
-      - "${PORT:-8000}:${PORT:-8000}"
+      # LAN only (HA reads http://10.0.20.10:8000); Docker-published ports bypass UFW
+      - "10.0.20.10:${PORT:-8000}:${PORT:-8000}"
     env_file:
       - .env
     restart: unless-stopped
